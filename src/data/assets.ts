@@ -98,6 +98,18 @@ export const ASSETS = {
     size: 412840,
     label: "F2z 110 MAX v865 救砖固件",
   },
+  CZ90_STOCK: {
+    file: "CZ90_DIS_v1323_stock.bin",
+    sha: "9d214c1871fc2f4217e8e72eb7333d0ec6d1dfb6f70e89661e22c0fe2106c88d",
+    size: 438024,
+    label: "Cz90 DIS v1323 原厂",
+  },
+  CZ90_SPEED: {
+    file: "CZ90_DIS_v1323_speed.bin",
+    sha: "657e0498c52c3b9372eb41b84afc8543b04ec82545c63aaaa23d6df0c9bae927",
+    size: 438024,
+    label: "Cz90 DIS v1323 显示解锁（第三方）",
+  },
   TFT_STOCK: {
     file: "TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin",
     sha: "6610f143cc2c11b0ede7815db923e775f0751aea42653995b7eb063c02583bfa",
@@ -109,7 +121,7 @@ export const ASSETS = {
 export type AssetKey = keyof typeof ASSETS
 
 /** 固件下载镜像（上游 MIT 仓库的固定 commit，保证 sha256 永远对得上） */
-const UPSTREAM_COMMIT = '1f6d60703d94b2a949019ea2cb14d70b1408a957'
+const UPSTREAM_COMMIT = '1e4be8f209564b9aed953af80e0eef58cae687a8'
 
 export const MIRRORS: Array<(file: string) => string> = [
   (file) => `https://cdn.jsdelivr.net/gh/EVWD1337/NinebotDebug@${UPSTREAM_COMMIT}/app/src/main/assets/${file}`,

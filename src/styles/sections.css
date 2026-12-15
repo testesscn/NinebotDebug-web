@@ -871,3 +871,14 @@
   font-weight: 650;
   border-radius: 14px;
 }
+
+/* 本地固件选择器 */
+.local-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.hidden-file {
+  display: none;
+}

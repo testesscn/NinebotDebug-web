@@ -33,7 +33,7 @@ const PREFIX_TABLE: SnMatch[] = [
   { prefix: 'N4DI', modelId: null, displayName: 'Dz110P Mk2' },
   { prefix: '1PDB', modelId: null, displayName: 'Kz110' },
   { prefix: '0KDK', modelId: 'f2z', displayName: 'F2z110 MAX' },
-  { prefix: '0MDA', modelId: null, displayName: 'Cz90' },
+  { prefix: '0MDA', modelId: 'cz90', displayName: 'Cz90' },
   { prefix: '26DA', modelId: null, displayName: 'Fz1 60' },
   { prefix: '36DB', modelId: null, displayName: 'Fz3 110' },
   { prefix: '36DC', modelId: null, displayName: 'Fz3 30' },

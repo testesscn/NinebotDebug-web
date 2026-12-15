@@ -7,7 +7,9 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
  * 否则 navigator.bluetooth 不可用。
  * 首次打开会提示证书不受信任 —— 点「高级 → 继续前往」即可。
  */
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // GitHub Pages 部署在 /NinebotDebug-web/ 子路径下；本地与 Netlify 构建仍用根路径
+  base: mode === 'github-pages' ? '/NinebotDebug-web/' : '/',
   plugins: [vue(), basicSsl()],
   server: {
     host: true,
@@ -19,4 +21,4 @@ export default defineConfig({
   },
   preview: { https: true, host: true, port: 4173 },
   build: { target: 'es2022', sourcemap: true },
-})
+}))
