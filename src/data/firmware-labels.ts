@@ -35,6 +35,9 @@ export const FIRMWARE_LABELS: Record<string, FirmwareLabel> = {
   F2Z_SPEED: { name: 'F2z 110 MAX · 显示解锁', kind: '解锁' },
   F2Z_RESCUE: { name: 'F2z 110 MAX · 救砖包', kind: '救砖', note: '仅在引导层拒绝原厂 RAW 时使用' },
 
+  CZ90_STOCK: { name: 'Cz90 · 原厂 v1323', kind: '原厂' },
+  CZ90_SPEED: { name: 'Cz90 · 显示解锁 v1323（第三方）', kind: '解锁', note: '第三方上传，写入前请确认来源；上游标注尚未实车验证' },
+
   TFT_STOCK: { name: '彩屏 · 原厂固件 v341', kind: '原厂' },
 }
 

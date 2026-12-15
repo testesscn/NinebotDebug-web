@@ -25,7 +25,7 @@ import { labelOf } from '../data/firmware-labels'
 import { MODELS, boardOfModel, modelById, modelIdOf } from '../data/models'
 import { detectModel, modelLabel } from '../data/sn-models'
 import { SN_PREFIX_LABEL, looksLikeNinebot, snFilters } from '../data/sn-prefixes'
-import { loadFirmware } from '../services/firmware'
+import { loadFirmware, readLocalFirmware } from '../services/firmware'
 import { loadBackups, loadSecrets, saveBackup } from '../services/storage'
 import { runSelfTest, type TestResult } from '../services/selftest'
 import RiskDialog from '../components/RiskDialog.vue'
@@ -299,10 +299,32 @@ const flashBusy = ref(false)
 const flashPercent = ref(0)
 const flashStage = ref('')
 
+const LOCAL_KEY = '__local__'
+const localFirmware = ref<{ name: string; bytes: Uint8Array } | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+
 const visibleFirmware = computed(() =>
   modelFilter.value === 'all' ? firmware : firmware.filter((f) => f.modelId === modelFilter.value),
 )
 const selected = computed(() => firmware.find((f) => f.key === selectedKey.value) ?? null)
+const usingLocal = computed(() => selectedKey.value === LOCAL_KEY && localFirmware.value !== null)
+
+async function onLocalFileChosen(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const bytes = await readLocalFirmware(file)
+    localFirmware.value = { name: file.name, bytes }
+    selectedKey.value = LOCAL_KEY
+    pushToast(`已载入本地固件：${file.name}`, 'ok')
+    pushLog(`本地固件已载入：${file.name} · ${bytes.length} 字节（未做 sha256 校验，请自行确认来源）`, 'warn')
+  } catch (error) {
+    pushToast(`读取失败：${(error as Error).message}`, 'error')
+  } finally {
+    input.value = ''
+  }
+}
 const selectedModel = computed(() =>
   selected.value ? modelById(selected.value.modelId) : modelById(modelFilter.value),
 )
@@ -314,26 +336,32 @@ function pickModel(id: string): void {
   flashPercent.value = 0
 }
 
+function chooseLocalFirmware(): void {
+  fileInput.value?.click()
+}
+
 function startFlash(): void {
-  if (!selected.value) return pushToast('先选择固件', 'warn')
+  if (!selected.value && !usingLocal.value) return pushToast('先选择固件', 'warn')
   if (!state.authenticated) return pushToast('先连接并认证', 'warn')
   flashConfirmOpen.value = true
 }
 
 async function doFlash(): Promise<void> {
-  if (!selected.value) return
+  if (!selected.value && !usingLocal.value) return
   flashConfirmOpen.value = false
   flashBusy.value = true
   flashPercent.value = 0
   flashStage.value = '准备中…'
-  const board = boardOfModel(selected.value.modelId)
+  const board = usingLocal.value ? boardOfModel(modelFilter.value) : boardOfModel(selected.value!.modelId)
   try {
-    const bytes = await loadFirmware(selected.value.asset, {
-      log: (m) => pushLog(m),
-      onDetail: (m) => {
-        flashStage.value = m
-      },
-    })
+    const bytes = usingLocal.value
+      ? localFirmware.value!.bytes
+      : await loadFirmware(selected.value!.asset, {
+          log: (m) => pushLog(m),
+          onDetail: (m) => {
+            flashStage.value = m
+          },
+        })
     await client.flash(board, bytes, {
       onStage: (s: string) => {
         flashStage.value = s
@@ -772,13 +800,25 @@ onBeforeUnmount(() => stopScan())
 
       <p v-if="selected?.label.note" class="muted" style="margin: 8px 0 0">⚠ {{ selected.label.note }}</p>
 
+      <div class="local-picker">
+        <input
+          ref="fileInput"
+          type="file"
+          accept=".bin"
+          class="hidden-file"
+          @change="onLocalFileChosen"
+        />
+        <button class="btn sm ghost" @click="chooseLocalFirmware">选择本地固件文件（.bin）</button>
+        <span class="muted" style="margin-left: auto; font-size: 12px">按上方车型写入，需自行校验来源</span>
+      </div>
+
       <div class="picked">
         <div class="picked-hd">
-          <span class="dot" :class="selected ? 'warn' : ''"></span>
+          <span class="dot" :class="selected || usingLocal ? 'warn' : ''"></span>
           <span>已选固件</span>
-          <span class="chip plain" style="margin-left: auto">{{ selectedModel?.name ?? '未选择' }}</span>
+          <span class="chip plain" style="margin-left: auto">{{ usingLocal ? (MODELS.find(m => m.id === modelFilter)?.name ?? modelFilter) : (selectedModel?.name ?? '未选择') }}</span>
         </div>
-        <div class="picked-name">{{ selected ? selected.label.name : '请先在上方选择固件' }}</div>
+        <div class="picked-name">{{ usingLocal ? `本地：${localFirmware?.name}` : (selected ? selected.label.name : '请先在上方选择固件') }}</div>
       </div>
 
       <div v-if="flashStage" class="progress"><div class="bar" :style="{ width: flashPercent + '%' }" /></div>
@@ -792,10 +832,10 @@ onBeforeUnmount(() => stopScan())
       <button
         class="btn danger block tall"
         style="margin-top: 10px"
-        :disabled="!state.authenticated || flashBusy || !selected"
+        :disabled="!state.authenticated || flashBusy || (!selected && !usingLocal)"
         @click="startFlash"
       >
-        {{ flashBusy ? '刷写中…' : `刷写 ${selected ? selected.label.name : '固件'}` }}
+        {{ flashBusy ? '刷写中…' : `刷写 ${usingLocal ? `本地：${localFirmware?.name}` : (selected ? selected.label.name : '固件')}` }}
       </button>
       <p class="muted" style="margin: 8px 0 0">可浏览所有固件，完成车辆认证后才能写入。</p>
     </section>
