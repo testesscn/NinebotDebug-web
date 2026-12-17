@@ -430,7 +430,9 @@ class NinebotBleClient {
   }
 
   async login(key16) {
-    const identity = await this.precomm();
+    // 复用 connect() 已取得的 identity，避免同一 GATT 连接内重复 precomm。
+    // 部分车辆固件不对第二次 0x5B 身份查询应答，会导致 6 秒超时（与参考实现 login(identity, key) 对齐）。
+    const identity = this.identity || (await this.precomm());
     if (!identity.savedKey) throw new Error("车辆没有已保存的 BLE 密码，请先临时配对");
     await this.encryption.establish(key16, identity.authParameter);
     this.counter = 2;

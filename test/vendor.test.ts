@@ -4,9 +4,10 @@
  *   node tools/pair-vectors.mjs
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Encryption2 } from '../src/protocol/vendor/encryption2'
 import { hex } from '../src/protocol/vendor/bytes'
+import { NinebotBleClient } from '../src/protocol/vendor/client'
 
 const NAME = '2PDEL2531J1285'
 const AUTH = hex('00112233445566778899aabbccddeeff')
@@ -60,3 +61,47 @@ function concatPlain(prefixHex: string, tail: Uint8Array): Uint8Array {
   out.set(tail, head.length)
   return out
 }
+
+describe('login 不重复 precomm（避免同一次连接内二次身份查询超时）', () => {
+  const mkIdentity = (savedKey = true) => ({
+    savedKey,
+    authParameter: new Uint8Array(16),
+    serialBytes: new TextEncoder().encode('0MDAJ2450J1011'),
+    serial: '0MDAJ2450J1011',
+  })
+
+  it('已有 identity 时直接认证，不再调用 precomm', async () => {
+    const c: any = new NinebotBleClient({})
+    c.identity = mkIdentity()
+    const precomm = vi.fn()
+    const establish = vi.fn().mockResolvedValue(undefined)
+    const authenticate = vi.fn().mockResolvedValue(undefined)
+    c.precomm = precomm
+    c.encryption = { establish }
+    c.authenticate = authenticate
+
+    await c.login(new Uint8Array(16))
+
+    expect(precomm).not.toHaveBeenCalled()
+    expect(establish).toHaveBeenCalledTimes(1)
+    expect(authenticate).toHaveBeenCalledTimes(1)
+  })
+
+  it('identity 为空时才回退到 precomm（首次连接场景）', async () => {
+    const c: any = new NinebotBleClient({})
+    c.identity = null
+    const identity = mkIdentity()
+    const precomm = vi.fn().mockResolvedValue(identity)
+    const establish = vi.fn().mockResolvedValue(undefined)
+    const authenticate = vi.fn().mockResolvedValue(undefined)
+    c.precomm = precomm
+    c.encryption = { establish }
+    c.authenticate = authenticate
+
+    await c.login(new Uint8Array(16))
+
+    expect(precomm).toHaveBeenCalledTimes(1)
+    expect(establish).toHaveBeenCalledTimes(1)
+    expect(authenticate).toHaveBeenCalledTimes(1)
+  })
+})
