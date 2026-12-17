@@ -51,6 +51,7 @@ class NinebotBleClient {
   /* ---------------------------------------------------------------- */
 
   async connect(nameOverride = "", deviceOverride = null, requestOptions = null) {
+    this.log("[diag] build=2026-12-17-login-reuse-v2");
     if (!deviceOverride && !navigator.bluetooth) {
       throw new Error(
         "此浏览器不支持 Web Bluetooth。请使用 Bluefy（iOS）或 Chrome/Edge（桌面/Android）。"
@@ -432,11 +433,17 @@ class NinebotBleClient {
   async login(key16) {
     // 复用 connect() 已取得的 identity，避免同一 GATT 连接内重复 precomm。
     // 部分车辆固件不对第二次 0x5B 身份查询应答，会导致 6 秒超时（与参考实现 login(identity, key) 对齐）。
+    if (this.identity) {
+      this.log("[diag] login: 复用 connect 的 identity，跳过第二次 precomm");
+    } else {
+      this.log("[diag] login: 无缓存 identity，执行 precomm");
+    }
     const identity = this.identity || (await this.precomm());
     if (!identity.savedKey) throw new Error("车辆没有已保存的 BLE 密码，请先临时配对");
     await this.encryption.establish(key16, identity.authParameter);
     this.counter = 2;
     this.highestReceived = -1;
+    this.log("[diag] login: 已 establish 会话密钥，发送 0x5D 认证帧…");
     await this.authenticate(identity.serialBytes);
   }
 
