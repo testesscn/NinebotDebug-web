@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0A0B0D" />
+    <title>应急救砖 · 九号调试</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 16px 14px 40px;
+        background: #0a0b0d; color: #f4f5f7;
+        font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      h1 { font-size: 20px; margin: 0 0 2px; }
+      .sub { color: #8a8d95; font-size: 12px; margin: 0 0 14px; }
+      .card {
+        background: #15171b; border: 1px solid #262a31; border-radius: 12px;
+        padding: 12px 14px; margin-bottom: 12px;
+      }
+      .warn-box {
+        background: #2a1f12; border: 1px solid #6b4e1e; color: #f0c674;
+        border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 13px;
+      }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .k { color: #8a8d95; font-size: 12px; }
+      .v { color: #e8eaed; font-size: 13px; word-break: break-all; }
+      button {
+        font: inherit; border: 0; border-radius: 9px; padding: 11px 16px;
+        background: #2b2f37; color: #f4f5f7; cursor: pointer;
+      }
+      button:disabled { opacity: .45; cursor: default; }
+      .primary { background: #c0392b; color: #fff; font-weight: 600; }
+      .ghost { background: #242830; }
+      .block { width: 100%; }
+      .tall { padding: 15px 16px; font-size: 16px; }
+      input[type=text] {
+        width: 100%; font: 13px/1.5 ui-monospace, Menlo, monospace;
+        background: #0e1013; color: #e8eaed; border: 1px solid #2b2f37;
+        border-radius: 8px; padding: 9px 10px; margin-top: 6px;
+      }
+      .status { font-size: 14px; font-weight: 600; color: #6ccb8f; min-height: 22px; }
+      .bar-wrap { height: 8px; background: #242830; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+      .bar { height: 100%; width: 0; background: #6ccb8f; transition: width .15s; }
+      #log {
+        font: 12px/1.55 ui-monospace, Menlo, monospace;
+        background: #0e1013; border: 1px solid #22262d; border-radius: 10px;
+        padding: 10px; height: 300px; overflow-y: auto;
+      }
+      #log .line { white-space: pre-wrap; word-break: break-all; color: #c9cdd4; }
+      #log .ok { color: #6ccb8f; }
+      #log .warn { color: #f0c674; }
+      #log .error { color: #ff7b72; }
+      #log .info { color: #9aa0a8; }
+      ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; color: #c9cdd4; }
+      ol li { margin: 3px 0; }
+      a { color: #7aa2ff; }
+    </style>
+  </head>
+  <body>
+    <h1>应急救砖 · Cz90 原厂回刷</h1>
+    <p class="sub">专用于第三方解速固件导致仪表反复重启（bootloop）时抢窗口回刷原厂固件</p>
+
+    <div class="warn-box">
+      ⚠️ <b>高风险操作</b>：刷写会覆盖仪表固件。本工具只刷 <b>CZ90_DIS_v1323_stock.bin（原厂）</b>，
+      使用你本机已保存的配对密钥免按键连接。请全程保持手机靠近车辆、电量充足。
+    </div>
+
+    <div class="card">
+      <div class="row"><span class="k">状态</span></div>
+      <div id="status" class="status">初始化中…</div>
+      <div class="bar-wrap"><div id="bar" class="bar"></div></div>
+      <div id="progressText" class="k" style="margin-top:6px">—</div>
+    </div>
+
+    <div class="card">
+      <div class="row"><span class="k">固件</span><span id="fw" class="v">校验中…</span></div>
+      <div class="row" style="margin-top:6px"><span class="k">设备</span><span id="dev" class="v">—</span></div>
+      <div class="row" style="margin-top:6px"><span class="k">可用密钥</span><span id="keys" class="v">—</span></div>
+      <div style="margin-top:8px">
+        <span class="k">密钥覆盖（可选，留空则自动用上面已保存的）</span>
+        <input id="secret" type="text" placeholder="32 位 hex，仅当自动读取失败时填" />
+      </div>
+    </div>
+
+    <div class="card">
+      <button id="start" class="primary block tall">开始抢刷（自动免配对）</button>
+      <button id="pick" class="ghost block" style="margin-top:8px">重新选择蓝牙设备</button>
+      <button id="stop" class="ghost block" style="margin-top:8px" disabled>停止</button>
+    </div>
+
+    <div class="card">
+      <div class="k" style="margin-bottom:6px">操作步骤</div>
+      <ol>
+        <li>点「开始抢刷」，页面会自动连接已配对的车（无需按键配对）</li>
+        <li>反复快速按仪表<b>开机键</b>（或反复通断电），制造开机瞬间的一秒窗口</li>
+        <li>页面抓住窗口完成认证并进入 IAP 模式后，进度条开始走动——此时仪表不再重启，等它刷完即可</li>
+        <li>看到「✅ 完成」后停止按键，等仪表自动重启开机</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <div class="k" style="margin-bottom:6px">实时日志</div>
+      <div id="log"></div>
+    </div>
+
+    <p class="sub" style="margin-top:14px">
+      原理与上游 <a href="https://github.com/EVWD1337/NinebotDebug/issues/99" target="_blank">issue #99</a>
+      的救机方法一致：bootloop 下只有开机瞬间有连接窗口，脚本用已存密钥免配对、循环抢窗口，
+      一旦 IAP BEGIN 成功仪表进入 bootloader 即停止重启，随后灌入原厂固件。<br />
+      <a href="./#/">← 返回主界面</a>
+    </p>
+
+    <script type="module" src="/src/rescue.ts"></script>
+  </body>
+</html>

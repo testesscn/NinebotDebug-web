@@ -20,5 +20,14 @@ export default defineConfig(({ mode }) => ({
     },
   },
   preview: { https: true, host: true, port: 4173 },
-  build: { target: 'es2022', sourcemap: true },
+  build: {
+    target: 'es2022',
+    sourcemap: true,
+    rollupOptions: {
+      input: {
+        main: new URL('./index.html', import.meta.url).pathname,
+        rescue: new URL('./rescue.html', import.meta.url).pathname,
+      },
+    },
+  },
 }))
