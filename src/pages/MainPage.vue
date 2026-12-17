@@ -30,7 +30,8 @@ import { loadBackups, loadSecrets, saveBackup } from '../services/storage'
 import { runSelfTest, type TestResult } from '../services/selftest'
 import RiskDialog from '../components/RiskDialog.vue'
 
-const VERSION = '0.9.6'
+const VERSION = '0.9.6+cz90.3'
+const BUILD_TAG = '2026-12-17 · 登录修复 v2'
 const RISK_PHRASE = '我已阅读以上内容并同意继续使用'
 
 const { state, client, pair, disconnect, pushLog, clearLogs } = useClient()
@@ -660,7 +661,7 @@ onBeforeUnmount(() => stopScan())
   <div v-else class="page">
     <header class="topbar">
       <div class="titles">
-        <h1>九号调试</h1>
+        <h1>九号调试 <span class="build-badge">新版 · {{ BUILD_TAG }}</span></h1>
         <div class="sub">基于 GitHub 恶世大佬源码还原实现的 Web 网页版本 · v{{ VERSION }}</div>
       </div>
       <button class="icon-btn" :aria-label="themeResolved === 'dark' ? '浅色' : '深色'" @click="toggleTheme">
