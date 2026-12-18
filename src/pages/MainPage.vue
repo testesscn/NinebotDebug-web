@@ -26,12 +26,12 @@ import { MODELS, boardOfModel, modelById, modelIdOf } from '../data/models'
 import { detectModel, modelLabel } from '../data/sn-models'
 import { SN_PREFIX_LABEL, looksLikeNinebot, snFilters } from '../data/sn-prefixes'
 import { loadFirmware, readLocalFirmware } from '../services/firmware'
-import { loadBackups, loadSecrets, saveBackup } from '../services/storage'
+import { loadBackups, loadSecrets, removeSecret, saveBackup } from '../services/storage'
 import { runSelfTest, type TestResult } from '../services/selftest'
 import RiskDialog from '../components/RiskDialog.vue'
 
-const VERSION = '0.9.6+cz90.3'
-const BUILD_TAG = '2026-12-17 · 登录修复 v2'
+const VERSION = '0.9.6+cz90.4'
+const BUILD_TAG = '2026-12-18 · 重新配对按钮'
 const RISK_PHRASE = '我已阅读以上内容并同意继续使用'
 
 const { state, client, pair, disconnect, pushLog, clearLogs } = useClient()
@@ -242,6 +242,38 @@ async function doPair(): Promise<void> {
     pushToast('配对成功', 'ok')
   } catch (error) {
     pushToast(`配对失败：${(error as Error).message}`, 'error', 6000)
+  } finally {
+    busy.value = false
+  }
+}
+
+/**
+ * 清除本机密钥并重新配对（一键）。
+ * 刷固件后车辆端 BLE 密钥可能变化，旧密钥会导致登录 6 秒超时；
+ * 且只要本机有旧密钥，一连上就自动登录、失败即断开，根本没机会点配对。
+ * 此流程：删本机旧密钥 → 断开 → 系统选择器重连（兼容 iOS Bluefy，无 getDevices）
+ *        → 不再自动登录 → 自动进入配对，车端按确认键后存入新密钥。
+ */
+async function resetPair(): Promise<void> {
+  // SN 来源：优先当前身份（断开后仍保留），否则用上次设备的广播名（广播名就是 SN）
+  const serial = state.identity?.serial || lastDeviceName.value
+  if (!looksLikeNinebot(serial)) {
+    return pushToast('未识别车辆 SN，请先连接一次车辆再重新配对', 'warn', 5000)
+  }
+  removeSecret(serial)
+  pushLog(`已清除本机密钥（SN ${serial}），准备重新配对`, 'warn')
+  if (state.connected) disconnect()
+  busy.value = true
+  try {
+    pushLog('正在重新连接车辆（请在系统选择器中选同一台车）…')
+    await client.pickDevice()
+    await afterConnect() // 无本机密钥 → 不会自动登录，连接保持
+    pushLog('配对请求已发出，请在 60 秒内按车上的确认键…', 'warn')
+    pushToast('请在车辆按键上确认配对（60 秒）', 'info', 5000)
+    await pair()
+    pushToast('重新配对成功，新密钥已保存', 'ok')
+  } catch (error) {
+    pushToast(`重新配对失败：${(error as Error).message}`, 'error', 6000)
   } finally {
     busy.value = false
   }
@@ -738,6 +770,18 @@ onBeforeUnmount(() => stopScan())
       </div>
 
       <p class="muted conn-hint">{{ connectHint }}</p>
+
+      <button
+        class="btn danger block"
+        style="margin-top: 10px"
+        :disabled="scanning || busy"
+        @click="resetPair"
+      >
+        {{ busy ? '处理中…' : '清除本机密钥并重新配对（连上就断时用）' }}
+      </button>
+      <p class="muted" style="margin: 6px 0 0; font-size: 11px">
+        刷固件后连上就断？点这里删掉旧密钥、重连并重新配对，配对时需在仪表上按确认键。
+      </p>
 
       <div class="foot-links">
         <button class="link-btn" @click="pairGuideOpen = true">配对步骤说明</button>

@@ -41,6 +41,13 @@ export const loadSecrets = (): SecretMap => loadJson<SecretMap>('secrets', {})
 export const saveSecret = (serial: string, hex: string): void =>
   saveJson('secrets', { ...loadSecrets(), [serial]: hex })
 
+/** 删除指定车辆的 secret（用于「清除本机密钥并重新配对」，不影响其它车） */
+export const removeSecret = (serial: string): void => {
+  const all = loadSecrets()
+  delete all[serial]
+  saveJson('secrets', all)
+}
+
 /** BGF profile 原值备份（key = SN） */
 export type ProfileBackup = Record<string, number>
 export const loadBackups = (): ProfileBackup => loadJson<ProfileBackup>('bfgBackup', {})
